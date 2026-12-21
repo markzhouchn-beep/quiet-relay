@@ -9,6 +9,7 @@ Deno.serve({ port: Number(Deno.env.get('PORT') ?? 7860) }, async (req) => {
   if (url.pathname === '/sub-' + UUID) return new Response(clashYaml(url.hostname), { headers: { 'content-type': 'text/yaml; charset=utf-8' } });
   if (url.pathname !== WS_PATH) return new Response('ok');
   if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+  const early = req.headers.get('sec-websocket-protocol');
   const { socket: ws, response } = Deno.upgradeWebSocket(req);
   ws.binaryType = 'arraybuffer';
   let writer = null, headerDone = false, processing = Promise.resolve();
@@ -39,7 +40,6 @@ Deno.serve({ port: Number(Deno.env.get('PORT') ?? 7860) }, async (req) => {
   ws.onmessage = (ev) => { if (ev.data instanceof ArrayBuffer) enqueue(new Uint8Array(ev.data)); };
   ws.onclose = () => { try { writer && writer.close(); } catch {} };
   ws.onerror = () => { try { writer && writer.close(); } catch {} };
-  const early = req.headers.get('sec-websocket-protocol');
   if (early) { try { const s = early.replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(s + '='.repeat((4 - s.length % 4) % 4)); enqueue(Uint8Array.from(bin, c => c.charCodeAt(0))); } catch {} }
   return response;
 });
